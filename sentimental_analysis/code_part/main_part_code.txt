@@ -1,0 +1,83 @@
+import torch
+from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from scipy.special import softmax
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+import speech_recognition as sr
+
+def get_voice_input():
+    r = sr.Recognizer()
+    with sr.Microphone() as source:
+        print("Adjusting for ambient noise... Please wait.")
+        r.adjust_for_ambient_noise(source, duration=1) 
+        
+        print("\n🎤 Listening... Please say something:")
+        
+        try:
+            audio = r.listen(source, timeout=5, phrase_time_limit=10)
+            
+            print("Recognizing...")
+            text = r.recognize_google(audio)
+            return text
+            
+        except sr.WaitTimeoutError:
+            print("Listening timed out while waiting for phrase to start. Please try again.")
+            return None
+        except sr.UnknownValueError:
+            print("Google Speech Recognition could not understand audio. Please try again.")
+            return None
+        except sr.RequestError as e:
+            print(f"Could not request results from Google Speech Recognition service; {e}")
+            print("Please ensure you are connected to the internet.")
+            return None
+
+vader_analyzer = SentimentIntensityAnalyzer()
+
+MODEL_NAME = "cardiffnlp/twitter-roberta-base-sentiment-latest"
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
+
+text = None
+while text is None:
+    text = get_voice_input()
+
+print(f"\nText: {text}\n")
+
+print("--- VADER Sentiment Analysis ---")
+vader_scores = vader_analyzer.polarity_scores(text)
+print(f"VADER Sentiment Scores: {vader_scores}")
+
+print("\n--- RoBERTa Sentiment Analysis ---")
+
+encoded_input = tokenizer(text, return_tensors='pt')
+
+with torch.no_grad():
+    output = model(**encoded_input)
+
+logits = output.logits[0]
+probabilities = softmax(logits.numpy())
+
+roberta_scores = {
+    'roberta_neg': probabilities[0],
+    'roberta_neu': probabilities[1],
+    'roberta_pos': probabilities[2]
+}
+
+print(f"RoBERTa Sentiment Scores: {roberta_scores}")
+
+print("\n--- Final Sentiment ---")
+
+labels = ['Negative', 'Neutral', 'Positive']
+final_sentiment_index = probabilities.argmax()
+final_sentiment = labels[final_sentiment_index]
+
+print(f"Final Sentiment: {final_sentiment}")
+
+print("\n" + "="*30)
+print("A Note on Metrics (Accuracy, Precision, Recall, etc.):")
+print("The metrics shown in your image (Accuracy, Precision, F1-Score, MSE, etc.)")
+print("CANNOT be calculated from a single text input.")
+print("\nThese metrics are used to evaluate the *performance* of a model")
+print("by comparing its predictions across a large test dataset (e.g., 1000 reviews)")
+print("against a set of 'ground truth' (correct) labels for that dataset.")
+print("The code above correctly performs the sentiment analysis on your text.")
+print("="*30)

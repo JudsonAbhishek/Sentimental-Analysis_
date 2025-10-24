@@ -1,0 +1,17 @@
+pip install speechrecognition
+
+pip install speechrecognition PyAudio
+
+pip install transformers
+
+pip install torch
+
+pip install vaderSentiment
+
+pip install scipy
+
+pip install vaderSentiment transformers torch
+
+
+
+conda install -c conda-forge pyaudio
